@@ -2,10 +2,12 @@ package dev.cullboost;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import java.util.function.Consumer;
+import java.util.Map;
 
 /** Vanilla screen exposed through Mod Menu's config-screen API. */
 public final class CullBoostConfigScreen extends Screen {
@@ -13,6 +15,38 @@ public final class CullBoostConfigScreen extends Screen {
     private final int page;
     private final CullBoostConfig config = CullBoostClient.config();
     private final SodiumCompatibility sodium = CullBoostClient.sodiumCompatibility();
+
+    private static final Map<String, String> TOOLTIP_TEXT = Map.ofEntries(
+            Map.entry("CullBoost enabled", "Master switch for all CullBoost features. Turn this off to disable the mod's processing."),
+            Map.entry("Adaptive culling", "Adjusts culling aggressiveness gradually using measured frame time. It does not change Minecraft's graphics settings."),
+            Map.entry("Debug overlay data", "Enables collection of diagnostic counters for visibility decisions and chunk recovery. It may add a small amount of CPU overhead."),
+            Map.entry("Auto Sodium compatibility", "When an installed Sodium version owns equivalent terrain-graph work, CullBoost skips its duplicate implementation instead of changing Sodium's own settings."),
+            Map.entry("Culling strength", "Sets the starting aggressiveness for proven-occluded terrain. Weak or uncertain visibility evidence is always rendered."),
+            Map.entry("Target frame time", "Frame-time budget used by adaptive culling. Lower values target higher frame rates but may make culling more aggressive."),
+            Map.entry("Hierarchical terrain culling", "Uses a bounding-volume hierarchy to reject groups of terrain sections before testing them individually. Requires a renderer adapter to affect in-game drawing."),
+            Map.entry("Chunk occlusion masks", "Uses six directional connectivity bits to avoid traversing sections that cannot connect through an open face. Sodium may own equivalent work."),
+            Map.entry("Temporal visibility cache", "Reuses recent visibility results only while geometry revisions and cache age remain valid. Dirty sections are never hidden using stale results."),
+            Map.entry("Predictive visibility hints", "Stores groundwork for camera-motion-aware visibility scheduling. Predictions must never hide terrain without current-frame proof."),
+            Map.entry("Vegetation groups", "Groups vegetation-only sections into coarse spatial buckets so a renderer adapter can process them together."),
+            Map.entry("Cave portal visibility", "Tracks verified openings between cave sections. Connections must be supplied by a renderer adapter; unverified openings are not assumed."),
+            Map.entry("Chunk health watchdog", "Checks renderer-supplied section diagnostics in small batches. It cannot detect arbitrary screen glitches without renderer integration."),
+            Map.entry("Automatically repair chunks", "Requests a targeted section rebuild when the renderer reports a supported mesh fault. A live renderer adapter is required."),
+            Map.entry("F3+A full-reload fallback", "Allows a throttled all-chunks reload after repeated targeted repair failures. This can cause a temporary hitch."),
+            Map.entry("Scan interval (ms)", "Time between watchdog scan batches. A shorter interval detects reported faults sooner but uses more CPU."),
+            Map.entry("Chunks checked per scan", "Maximum number of loaded sections inspected in one watchdog batch. Larger batches finish scans sooner but can increase tick-time spikes."),
+            Map.entry("Repair cooldown (s)", "Minimum delay before requesting another targeted repair for the same section. Prevents repeated rebuild loops."),
+            Map.entry("Repairs before full reload", "Number of failed targeted repair attempts before the optional all-chunks reload fallback is considered."),
+            Map.entry("Full reload cooldown (s)", "Global minimum delay between all-chunks reload requests. Increase this to reduce the chance of repeated large hitches."),
+            Map.entry("Auto hand-off", "Automatically avoids duplicating terrain-graph culling already handled by a compatible Sodium version. It preserves your saved CullBoost preferences."),
+            Map.entry("Force OpenGL 4.6", "Requests an OpenGL 4.6 context before Minecraft creates its window (OpenGL 4.1 on macOS, matching the upstream approach). Requires driver and GPU support; unsupported systems may fail to launch. Restart Minecraft after changing."),
+            Map.entry("CullBoost worker threads", "Controls the worker pool used by CullBoost's parallel hierarchy builds. ALL uses every logical processor reported to the JVM; this does not rewrite Minecraft's own thread pools. Restart Minecraft after changing."),
+            Map.entry("Restore defaults", "Restores all CullBoost settings to their default values and saves them."),
+            Map.entry("General", "Master switch, adaptive behaviour, debug counters and frame-time target."),
+            Map.entry("Terrain", "Terrain visibility and spatial grouping options."),
+            Map.entry("Recovery", "Chunk mesh diagnostics, repair attempts and full-reload safety limits."),
+            Map.entry("System & Sodium", "Renderer context request, CullBoost worker-pool size and Sodium feature ownership."),
+            Map.entry("Done", "Save the current settings and return to the previous screen.")
+    );
 
     public CullBoostConfigScreen(Screen parent) {
         this(parent, 0);
@@ -73,6 +107,8 @@ public final class CullBoostConfigScreen extends Screen {
                             saveAndRefresh();
                         });
                 addButton("Restore defaults", right, top, this::restoreDefaults);
+                toggle("Force OpenGL 4.6", () -> config.forceOpenGl46, v -> config.forceOpenGl46 = v, left, top + row);
+                workerThreads(left, right, top + row);
             }
             default -> { }
         }
@@ -110,13 +146,33 @@ public final class CullBoostConfigScreen extends Screen {
         });
     }
 
+    private void workerThreads(int left, int right, int y) {
+        int[] values = {0, 1, 2, 4, 6, 8, 12, 16, 24, 32};
+        int current = config.workerThreads;
+        String display = current == 0 ? "ALL (" + Runtime.getRuntime().availableProcessors() + ")" : Integer.toString(current);
+        addButton("CullBoost worker threads: " + display, right, y, () -> {
+            int index = 0;
+            for (int i = 0; i < values.length; i++) if (values[i] == current) index = i;
+            config.workerThreads = values[(index + 1) % values.length];
+            saveAndRefresh();
+        });
+    }
+
+    private String tooltipText(String label) {
+        int separator = label.indexOf(": ");
+        String key = separator >= 0 ? label.substring(0, separator) : label;
+        return TOOLTIP_TEXT.getOrDefault(key, "CullBoost setting. Hover over this control for details.");
+    }
+
     private void addButton(String label, int x, int y, Runnable action) {
         this.addRenderableWidget(Button.builder(Component.literal(label), button -> action.run())
+                .tooltip(Tooltip.create(Component.literal(tooltipText(label))))
                 .bounds(x, y, 185, 20).build());
     }
 
     private void addNavButton(String label, int x, int y, Runnable action) {
         this.addRenderableWidget(Button.builder(Component.literal(label), button -> action.run())
+                .tooltip(Tooltip.create(Component.literal(tooltipText(label))))
                 .bounds(x, y, 90, 20).build());
     }
 
@@ -144,6 +200,8 @@ public final class CullBoostConfigScreen extends Screen {
         config.fullReloadFallback = true;
         config.autoSodiumCompatibility = true;
         config.debugOverlay = false;
+        config.forceOpenGl46 = true;
+        config.workerThreads = 0;
         config.scanIntervalMs = 1000;
         config.chunksPerScan = 32;
         config.repairCooldownSeconds = 10;
@@ -169,15 +227,15 @@ public final class CullBoostConfigScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         graphics.centeredText(this.font, "CullBoost Settings", this.width / 2, 18, 0xFFFFFF);
-        String[] pages = {"General", "Terrain", "Chunk recovery", "Sodium compatibility"};
+        String[] pages = {"General", "Terrain", "Chunk recovery", "System & Sodium"};
         graphics.centeredText(this.font, pages[page], this.width / 2, 34, 0xA0D8FF);
         if (page == 3) {
             graphics.centeredText(this.font, sodium.summary(config), this.width / 2,
-                    94, sodium.isInstalled() ? 0xA0E0A0 : 0xBBBBBB);
-            graphics.centeredText(this.font, "When enabled, duplicate terrain graph work is delegated to Sodium.",
-                    this.width / 2, 112, 0xBBBBBB);
-            graphics.centeredText(this.font, "CullBoost does not edit Sodium's private settings.",
-                    this.width / 2, 128, 0xBBBBBB);
+                    138, sodium.isInstalled() ? 0xA0E0A0 : 0xBBBBBB);
+            graphics.centeredText(this.font, "GPU compute offload is not active until a live renderer adapter exists.",
+                    this.width / 2, 154, 0xBBBBBB);
+            graphics.centeredText(this.font, "Sodium's private settings are never modified.",
+                    this.width / 2, 170, 0xBBBBBB);
         }
         if (page == 2) {
             graphics.centeredText(this.font, "Checks renderer-reported mesh faults; repairs are throttled.",

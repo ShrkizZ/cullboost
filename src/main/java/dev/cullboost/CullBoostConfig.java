@@ -37,6 +37,10 @@ public final class CullBoostConfig {
     public volatile boolean fullReloadFallback = true;
     public volatile boolean autoSodiumCompatibility = true;
     public volatile boolean debugOverlay = false;
+    /** GLFW context version request; applied before the client config screen is available. */
+    public volatile boolean forceOpenGl46 = true;
+    /** 0 means use all logical processors available to the JVM. */
+    public volatile int workerThreads = 0;
 
     public volatile int scanIntervalMs = 1000;
     public volatile int chunksPerScan = 32;
@@ -88,6 +92,8 @@ public final class CullBoostConfig {
         p.setProperty("fullReloadFallback", Boolean.toString(fullReloadFallback));
         p.setProperty("autoSodiumCompatibility", Boolean.toString(autoSodiumCompatibility));
         p.setProperty("debugOverlay", Boolean.toString(debugOverlay));
+        p.setProperty("forceOpenGl46", Boolean.toString(forceOpenGl46));
+        p.setProperty("workerThreads", Integer.toString(workerThreads));
         p.setProperty("scanIntervalMs", Integer.toString(scanIntervalMs));
         p.setProperty("chunksPerScan", Integer.toString(chunksPerScan));
         p.setProperty("repairCooldownSeconds", Integer.toString(repairCooldownSeconds));
@@ -126,6 +132,8 @@ public final class CullBoostConfig {
             fullReloadFallback = bool(p, "fullReloadFallback", fullReloadFallback);
             autoSodiumCompatibility = bool(p, "autoSodiumCompatibility", autoSodiumCompatibility);
             debugOverlay = bool(p, "debugOverlay", debugOverlay);
+            forceOpenGl46 = bool(p, "forceOpenGl46", forceOpenGl46);
+            workerThreads = clamp(integer(p, "workerThreads", workerThreads), 0, 64);
             scanIntervalMs = clamp(integer(p, "scanIntervalMs", scanIntervalMs), 100, 10000);
             chunksPerScan = clamp(integer(p, "chunksPerScan", chunksPerScan), 1, 512);
             repairCooldownSeconds = clamp(integer(p, "repairCooldownSeconds", repairCooldownSeconds), 1, 300);

@@ -1,4 +1,4 @@
-# CullBoost v1.0 Alpha 2
+# CullBoost v1.0 Alpha 3
 
 A client-side Fabric terrain-visibility engine prototype with configurable settings, chunk-mesh health diagnostics, and Sodium-aware feature ownership.
 
@@ -40,5 +40,28 @@ It still does not ship a live Vanilla or Sodium renderer adapter. Therefore, chu
 This separation avoids shipping unstable mixins or pretending that an engine-only prototype can see into every renderer.
 
 ## Safety and performance
-Unknown or weak occlusion evidence always renders. Diagnostics are sliced across client ticks, per-chunk repairs are rate-limited, and full reloads are globally throttled. OpenGL capability selection remains the active renderer's responsibility; CullBoost does not force an OpenGL version or claim GPU acceleration without a measured adapter implementation.
+Unknown or weak occlusion evidence always renders. Diagnostics are sliced across client ticks, per-chunk repairs are rate-limited, and full reloads are globally throttled. OpenGL context creation can now request 4.6 (4.1 on macOS) through a startup Mixin. This is only a context request, not a driver upgrade; unsupported drivers may fail to create the window. GPU compute offload is not active until a live renderer adapter exists.
 
+
+
+## Alpha 3: context and CPU scheduling
+- All settings buttons have hover tooltips explaining their purpose, cost, limitations and restart requirements.
+- CullBoost requests an OpenGL 4.6 context by default (4.1 on macOS). Disable **Force OpenGL 4.6** in Mod Menu before restarting if the game fails to create its window. The request only changes GLFW context hints; it cannot add support missing from the GPU or driver.
+- The CullBoost BVH hierarchy builder now uses a configurable ForkJoin worker pool. **ALL** (the default) uses every logical processor visible to the JVM for parallelizable CullBoost work. This does not rewrite Minecraft's own chunk, render or server thread pools, and does not mean every game task can be run in parallel.
+- The worker-pool size and OpenGL context request are read at startup, so restart Minecraft after changing them.
+
+## GPU workload and limitations
+Minecraft already uses the GPU for rasterization and shader work while the CPU handles world simulation, visibility scheduling, chunk preparation and draw submission. A mod cannot safely move arbitrary CPU tasks to the GPU just by increasing a "GPU usage" setting. CullBoost does not claim GPU compute acceleration yet: this repository still needs live Vanilla and Sodium renderer adapters to supply real section data and consume visibility results.
+
+## Further optimization roadmap
+Prioritized ideas for future renderer-backed releases:
+1. **GPU visibility compute** — upload compact section bounds and masks, run frustum/occlusion tests in compute shaders when OpenGL 4.3+ is present, and keep a conservative CPU fallback.
+2. **Persistent mapped upload buffers** — reduce chunk upload stalls with OpenGL 4.4+ buffer storage, capability-gated per driver.
+3. **Multi-draw indirect and state sorting** — reduce CPU draw-call overhead by grouping compatible chunk meshes and material state, only when the renderer exposes safe batch boundaries.
+4. **Incremental mesh updates** — rebuild only dirty mesh ranges and their border dependencies instead of recompiling an entire chunk.
+5. **Visibility result latency hiding** — use asynchronous readback/fences and conservative previous-frame data without ever hiding geometry on an uncertain result.
+6. **Entity and block-entity culling** — share frustum and occlusion data for entities, block entities and particles, with separate rules for translucent objects.
+7. **GPU/CPU frame-time profiler** — measure render-thread time, worker time, GPU time and upload stalls independently; enable an optimization only when measurements show it helps.
+8. **Adaptive worker budgeting** — reduce CullBoost worker concurrency while the render thread is overloaded, and raise it when background work is the bottleneck.
+
+All GPU paths should be selected from actual context capabilities, never forced solely from a version string. Keep the fail-open rule: unknown visibility means render.

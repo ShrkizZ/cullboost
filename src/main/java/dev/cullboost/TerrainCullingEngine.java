@@ -65,7 +65,7 @@ public final class TerrainCullingEngine implements AutoCloseable {
 
     private final CullBoostConfig config;
     private final SodiumCompatibility sodium;
-    private final ExecutorService worker=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"CullBoost-visibility");t.setDaemon(true);return t;});
+    private final ForkJoinPool worker;
     private final Map<SectionId,SectionSnapshot> sections=new ConcurrentHashMap<>();
     private final Map<SectionId,TemporalEntry> temporal=new ConcurrentHashMap<>();
     private final Map<SectionId,Long> dirty=new ConcurrentHashMap<>();
@@ -86,6 +86,15 @@ public final class TerrainCullingEngine implements AutoCloseable {
     public TerrainCullingEngine(CullBoostConfig config,SodiumCompatibility sodium) {
         this.config=Objects.requireNonNull(config);
         this.sodium=Objects.requireNonNull(sodium);
+        int available = Math.max(1, Runtime.getRuntime().availableProcessors());
+        int requested = config.workerThreads <= 0 ? available : Math.min(config.workerThreads, available);
+        int parallelism = Math.max(1, requested);
+        this.worker = new ForkJoinPool(parallelism, pool -> {
+            ForkJoinWorkerThread thread = ForkJoinPool.defaultForkJoinWorkerThreadFactory.newThread(pool);
+            thread.setName("CullBoost-worker-" + thread.getPoolIndex());
+            thread.setDaemon(true);
+            return thread;
+        }, null, false);
         this.cullingStrength=config.initialCullingStrength;
     }
 
@@ -128,16 +137,36 @@ public final class TerrainCullingEngine implements AutoCloseable {
         if(n==null||!test.test(n.bounds))return;
         if(n.leaf()){out.addAll(n.leaves);return;}query(n.left,test,out);query(n.right,test,out);
     }
-    private static BvhNode buildBvh(List<SectionSnapshot> input){
-        if(input.isEmpty())return null;
-        Aabb bounds=input.get(0).bounds();for(int i=1;i<input.size();i++)bounds=bounds.union(input.get(i).bounds());
-        if(input.size()<=8)return new BvhNode(bounds,null,null,List.copyOf(input));
-        double sx=bounds.maxX()-bounds.minX(),sy=bounds.maxY()-bounds.minY(),sz=bounds.maxZ()-bounds.minZ();
-        int axis=sx>=sy&&sx>=sz?0:sy>=sz?1:2;
-        ArrayList<SectionSnapshot> sorted=new ArrayList<>(input);
-        sorted.sort(Comparator.comparingDouble(s->axis==0?s.bounds().centerX():axis==1?s.bounds().centerY():s.bounds().centerZ()));
-        int mid=sorted.size()/2;
-        return new BvhNode(bounds,buildBvh(sorted.subList(0,mid)),buildBvh(sorted.subList(mid,sorted.size())),null);
+    private static final class BvhBuildTask extends RecursiveTask<BvhNode> {
+        private final List<SectionSnapshot> input;
+        private BvhBuildTask(List<SectionSnapshot> input) { this.input = input; }
+
+        @Override
+        protected BvhNode compute() {
+            if (input.isEmpty()) return null;
+            Aabb bounds = input.get(0).bounds();
+            for (int i = 1; i < input.size(); i++) bounds = bounds.union(input.get(i).bounds());
+            if (input.size() <= 8) return new BvhNode(bounds, null, null, List.copyOf(input));
+
+            double sx = bounds.maxX() - bounds.minX();
+            double sy = bounds.maxY() - bounds.minY();
+            double sz = bounds.maxZ() - bounds.minZ();
+            int axis = sx >= sy && sx >= sz ? 0 : sy >= sz ? 1 : 2;
+            ArrayList<SectionSnapshot> sorted = new ArrayList<>(input);
+            sorted.sort(Comparator.comparingDouble(s -> axis == 0 ? s.bounds().centerX()
+                    : axis == 1 ? s.bounds().centerY() : s.bounds().centerZ()));
+            int mid = sorted.size() / 2;
+            BvhBuildTask left = new BvhBuildTask(sorted.subList(0, mid));
+            BvhBuildTask right = new BvhBuildTask(sorted.subList(mid, sorted.size()));
+            left.fork();
+            BvhNode rightNode = right.compute();
+            BvhNode leftNode = left.join();
+            return new BvhNode(bounds, leftNode, rightNode, null);
+        }
+    }
+
+    private static BvhNode buildBvh(List<SectionSnapshot> input) {
+        return new BvhBuildTask(input).invoke();
     }
 
     /** Reuse a result only when its geometry revision, feature ownership and frame age still match. */

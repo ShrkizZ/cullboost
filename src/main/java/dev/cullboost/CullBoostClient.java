@@ -18,7 +18,7 @@ public final class CullBoostClient implements ClientModInitializer {
         sodium = SodiumCompatibility.detect();
         engine = new TerrainCullingEngine(config, sodium);
         watchdog = new ChunkHealthWatchdog(config);
-        System.out.println("[CullBoost] v1.0 Alpha 1 initialized. " + sodium.summary(config));
+        System.out.println("[CullBoost] v1.0 Alpha 3 initialized. " + sodium.summary(config));
         System.out.println("[CullBoost] Waiting for a compatible terrain renderer adapter; no chunks are scanned until one registers.");
     }
 

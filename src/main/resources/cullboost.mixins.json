@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.cullboost.mixin",
+  "client": [
+    "OpenGl46WindowMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
