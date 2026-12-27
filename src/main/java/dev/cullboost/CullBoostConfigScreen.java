@@ -63,6 +63,8 @@ public final class CullBoostConfigScreen extends Screen {
                         config.repairCooldownSeconds, v -> config.repairCooldownSeconds = v, right, top + row * 2);
                 cycle("Repairs before full reload", new int[]{1, 2, 3, 4, 5},
                         config.maxRepairAttempts, v -> config.maxRepairAttempts = v, left, top + row * 3);
+                cycle("Full reload cooldown (s)", new int[]{15, 30, 60, 120, 300},
+                        config.fullReloadCooldownSeconds, v -> config.fullReloadCooldownSeconds = v, right, top + row * 3);
             }
             case 3 -> {
                 addButton("Auto hand-off: " + (config.autoSodiumCompatibility ? "ON" : "OFF"),

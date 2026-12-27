@@ -15,8 +15,8 @@ Install Mod Menu to get the CullBoost settings button in the Mods screen. Settin
 The menu controls the master switch, terrain visibility systems, adaptive culling, debug data, Sodium compatibility, and the chunk-health watchdog. Recovery controls include:
 - scan interval and number of loaded sections checked per scan;
 - automatic targeted chunk rebuilds;
-- rebuild cooldown and retry count;
-- optional F3+A-equivalent full reload fallback, with a global cooldown.
+- per-chunk rebuild cooldown and retry count;
+- optional F3+A-equivalent full reload fallback, with a configurable global cooldown.
 
 The watchdog checks renderer-provided mesh diagnostics: missing or empty meshes for non-empty sections, stale geometry revisions, invalid indices, non-finite vertex data, and explicit renderer-reported visual mismatches. It scans loaded sections in bounded batches and repairs the affected section first. A full reload is requested only after repeat failures and only when its fallback setting is enabled.
 
