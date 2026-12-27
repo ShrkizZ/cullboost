@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.piston.PistonMovingBlockEntity;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -46,7 +47,8 @@ public class BlockEntityRenderDispatcherMixin {
 
         Minecraft mc = Minecraft.getInstance();
         var cam = mc.gameRenderer.mainCamera().position();
-        if (be.getBlockPos().getCenter().distanceToSqr(cam) > SIGN_TEXT_RANGE * SIGN_TEXT_RANGE) {
+        if (Vec3.atCenterOf(be.getBlockPos()).distanceToSqr(cam)
+                > SIGN_TEXT_RANGE * SIGN_TEXT_RANGE) {
             state.frontText = new SignText();
             state.backText = new SignText();
         } else if (mc.player != null && mc.options.getCameraType().isFirstPerson()) {
