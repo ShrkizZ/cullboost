@@ -93,6 +93,10 @@ public final class TerrainCullingEngine implements AutoCloseable {
     public boolean isEnabled(){return localEnabled&&config.enabled;}
     public boolean isFeatureEnabled(CullBoostConfig.Feature feature){return isEnabled()&&sodium.isFeatureEnabled(config,feature);}
     public String compatibilitySummary(){return sodium.summary(config);}
+    public double targetFrameTimeMillis(){return config.targetFrameTimeMs;}
+    public void resetCullingStrength(double value){
+        if(Double.isFinite(value))cullingStrength=Math.max(.05,Math.min(1.0,value));
+    }
 
     /** Publish immutable section data from a renderer's chunk compiler. */
     public void publishSection(SectionSnapshot snapshot){

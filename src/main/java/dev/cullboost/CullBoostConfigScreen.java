@@ -1,6 +1,6 @@
 package dev.cullboost;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -75,10 +75,10 @@ public final class CullBoostConfigScreen extends Screen {
             default -> { }
         }
 
-        addButton("General", left, this.height - 54, () -> openPage(0));
-        addButton("Terrain", left + 96, this.height - 54, () -> openPage(1));
-        addButton("Recovery", left + 192, this.height - 54, () -> openPage(2));
-        addButton("Sodium", left + 288, this.height - 54, () -> openPage(3));
+        addNavButton("General", left, this.height - 54, () -> openPage(0));
+        addNavButton("Terrain", left + 96, this.height - 54, () -> openPage(1));
+        addNavButton("Recovery", left + 192, this.height - 54, () -> openPage(2));
+        addNavButton("Sodium", left + 288, this.height - 54, () -> openPage(3));
         addButton("Done", this.width / 2 - 75, this.height - 26, this::closeAndSave);
     }
 
@@ -113,13 +113,19 @@ public final class CullBoostConfigScreen extends Screen {
                 .bounds(x, y, 185, 20).build());
     }
 
+    private void addNavButton(String label, int x, int y, Runnable action) {
+        this.addRenderableWidget(Button.builder(Component.literal(label), button -> action.run())
+                .bounds(x, y, 90, 20).build());
+    }
+
     private void openPage(int target) {
-        this.minecraft.setScreen(new CullBoostConfigScreen(parent, target));
+        this.minecraft.gui.setScreen(new CullBoostConfigScreen(parent, target));
     }
 
     private void saveAndRefresh() {
         config.save();
-        this.minecraft.setScreen(new CullBoostConfigScreen(parent, page));
+        CullBoostClient.engine().resetCullingStrength(config.initialCullingStrength);
+        this.minecraft.gui.setScreen(new CullBoostConfigScreen(parent, page));
     }
 
     private void restoreDefaults() {
@@ -148,7 +154,8 @@ public final class CullBoostConfigScreen extends Screen {
 
     private void closeAndSave() {
         config.save();
-        this.minecraft.setScreen(parent);
+        CullBoostClient.engine().resetCullingStrength(config.initialCullingStrength);
+        this.minecraft.gui.setScreen(parent);
     }
 
     @Override
@@ -157,21 +164,21 @@ public final class CullBoostConfigScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(this.font, "CullBoost Settings", this.width / 2, 18, 0xFFFFFF);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        graphics.centeredText(this.font, "CullBoost Settings", this.width / 2, 18, 0xFFFFFF);
         String[] pages = {"General", "Terrain", "Chunk recovery", "Sodium compatibility"};
-        graphics.drawCenteredString(this.font, pages[page], this.width / 2, 34, 0xA0D8FF);
+        graphics.centeredText(this.font, pages[page], this.width / 2, 34, 0xA0D8FF);
         if (page == 3) {
-            graphics.drawCenteredString(this.font, sodium.summary(config), this.width / 2,
+            graphics.centeredText(this.font, sodium.summary(config), this.width / 2,
                     94, sodium.isInstalled() ? 0xA0E0A0 : 0xBBBBBB);
-            graphics.drawCenteredString(this.font, "When enabled, duplicate terrain graph work is delegated to Sodium.",
+            graphics.centeredText(this.font, "When enabled, duplicate terrain graph work is delegated to Sodium.",
                     this.width / 2, 112, 0xBBBBBB);
-            graphics.drawCenteredString(this.font, "CullBoost does not edit Sodium's private settings.",
+            graphics.centeredText(this.font, "CullBoost does not edit Sodium's private settings.",
                     this.width / 2, 128, 0xBBBBBB);
         }
         if (page == 2) {
-            graphics.drawCenteredString(this.font, "Checks renderer-reported mesh faults; repairs are throttled.",
+            graphics.centeredText(this.font, "Checks renderer-reported mesh faults; repairs are throttled.",
                     this.width / 2, this.height - 72, 0xBBBBBB);
         }
     }

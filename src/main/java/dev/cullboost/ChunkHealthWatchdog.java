@@ -130,18 +130,18 @@ public final class ChunkHealthWatchdog {
                 } catch (RuntimeException e) {
                     System.err.println("[CullBoost] Could not request chunk rebuild: " + e.getMessage());
                 }
-            } else if (config.fullReloadFallback && escalated.add(diagnostic.section())) {
+            } else if (config.fullReloadFallback && !escalated.contains(diagnostic.section())) {
                 long globalCooldown = config.fullReloadCooldownSeconds * 1_000_000_000L;
                 if (lastFullReloadNanos == 0 || nowNanos - lastFullReloadNanos >= globalCooldown) {
                     try {
                         adapter.requestFullChunkReload();
+                        escalated.add(diagnostic.section());
                         lastFullReloadNanos = nowNanos;
                         fullReloads++;
                         repairAttempts.clear();
                         lastRepairNanos.clear();
                         escalated.clear();
                     } catch (RuntimeException e) {
-                        escalated.remove(diagnostic.section());
                         System.err.println("[CullBoost] Could not request full chunk reload: " + e.getMessage());
                     }
                 }

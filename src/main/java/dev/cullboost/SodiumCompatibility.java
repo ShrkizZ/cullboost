@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  * overlapping CullBoost features are simply not scheduled when Sodium owns the same work.
  */
 public final class SodiumCompatibility {
-    private static final Pattern SEMVER = Pattern.compile("(\d+)\.(\d+)\.(\d+)");
+    private static final Pattern SEMVER = Pattern.compile("(\\d+)\\.(\\d+)\\.(\\d+)");
     private static final Set<CullBoostConfig.Feature> SODIUM_GRAPH_FEATURES =
             EnumSet.of(CullBoostConfig.Feature.HIERARCHICAL_TERRAIN_CULLING,
                        CullBoostConfig.Feature.CHUNK_OCCLUSION_MASKS);
