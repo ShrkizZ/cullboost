@@ -42,5 +42,3 @@ This separation avoids shipping unstable mixins or pretending that an engine-onl
 ## Safety and performance
 Unknown or weak occlusion evidence always renders. Diagnostics are sliced across client ticks, per-chunk repairs are rate-limited, and full reloads are globally throttled. OpenGL capability selection remains the active renderer's responsibility; CullBoost does not force an OpenGL version or claim GPU acceleration without a measured adapter implementation.
 
-## Build
-Run Gradle build with Java 25. The output JAR is under build/libs/.
