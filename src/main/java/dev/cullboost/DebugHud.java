@@ -17,14 +17,14 @@ public final class DebugHud {
 
     public static void register() {
         // addLast has no inherited hide-GUI condition, so finishFrame still
-        // runs when the overlay is hidden and resets the per-frame budgets.
+        // runs while diagnostics are hidden and resets the per-frame budgets.
         HudElementRegistry.addLast(ELEMENT_ID, (graphics, deltaTracker) -> {
             PerformanceStats.Snapshot snapshot = Visibility.finishFrame();
 
             if (!CullBoostConfig.debugHud) return;
 
             Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft.level == null || minecraft.options.hideGui) return;
+            if (minecraft.level == null) return;
 
             int x = 8;
             int y = 8;
