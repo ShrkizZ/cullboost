@@ -38,13 +38,12 @@ public final class CullBoostConfigScreen extends Screen {
             Map.entry("Repairs before full reload", "Number of failed targeted repair attempts before the optional all-chunks reload fallback is considered."),
             Map.entry("Full reload cooldown (s)", "Global minimum delay between all-chunks reload requests. Increase this to reduce the chance of repeated large hitches."),
             Map.entry("Auto hand-off", "Automatically avoids duplicating terrain-graph culling already handled by a compatible Sodium version. It preserves your saved CullBoost preferences."),
-            Map.entry("Force OpenGL 4.6", "Requests an OpenGL 4.6 context before Minecraft creates its window (OpenGL 4.1 on macOS, matching the upstream approach). Requires driver and GPU support; unsupported systems may fail to launch. Restart Minecraft after changing."),
             Map.entry("CullBoost worker threads", "Controls the worker pool used by CullBoost's parallel hierarchy builds. ALL uses every logical processor reported to the JVM; this does not rewrite Minecraft's own thread pools. Restart Minecraft after changing."),
             Map.entry("Restore defaults", "Restores all CullBoost settings to their default values and saves them."),
             Map.entry("General", "Master switch, adaptive behaviour, debug counters and frame-time target."),
             Map.entry("Terrain", "Terrain visibility and spatial grouping options."),
             Map.entry("Recovery", "Chunk mesh diagnostics, repair attempts and full-reload safety limits."),
-            Map.entry("System & Sodium", "Renderer context request, CullBoost worker-pool size and Sodium feature ownership."),
+            Map.entry("System & Sodium", "CullBoost worker-pool size and Sodium feature ownership."),
             Map.entry("Done", "Save the current settings and return to the previous screen.")
     );
 
@@ -107,7 +106,6 @@ public final class CullBoostConfigScreen extends Screen {
                             saveAndRefresh();
                         });
                 addButton("Restore defaults", right, top, this::restoreDefaults);
-                toggle("Force OpenGL 4.6", () -> config.forceOpenGl46, v -> config.forceOpenGl46 = v, left, top + row);
                 workerThreads(left, right, top + row);
             }
             default -> { }
@@ -200,7 +198,6 @@ public final class CullBoostConfigScreen extends Screen {
         config.fullReloadFallback = true;
         config.autoSodiumCompatibility = true;
         config.debugOverlay = false;
-        config.forceOpenGl46 = true;
         config.workerThreads = 0;
         config.scanIntervalMs = 1000;
         config.chunksPerScan = 32;
@@ -232,7 +229,7 @@ public final class CullBoostConfigScreen extends Screen {
         if (page == 3) {
             graphics.centeredText(this.font, sodium.summary(config), this.width / 2,
                     138, sodium.isInstalled() ? 0xA0E0A0 : 0xBBBBBB);
-            graphics.centeredText(this.font, "GPU compute offload is not active until a live renderer adapter exists.",
+            graphics.centeredText(this.font, "GPU compute offload is disabled until a live renderer adapter exists.",
                     this.width / 2, 154, 0xBBBBBB);
             graphics.centeredText(this.font, "Sodium's private settings are never modified.",
                     this.width / 2, 170, 0xBBBBBB);

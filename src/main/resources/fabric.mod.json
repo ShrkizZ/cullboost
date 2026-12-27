@@ -1,11 +1,10 @@
 {
   "schemaVersion": 1,
   "id": "cullboost",
-  "version": "1.0.0-alpha.3",
+  "version": "1.0.0-alpha.4",
   "name": "CullBoost",
   "description": "Configurable terrain visibility engine with renderer-fed chunk health recovery and Sodium-aware feature ownership.",
   "environment": "client",
-  "mixins": ["cullboost.mixins.json"],
   "entrypoints": {
     "client": ["dev.cullboost.CullBoostClient"],
     "modmenu": ["dev.cullboost.CullBoostModMenu"]

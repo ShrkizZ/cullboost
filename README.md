@@ -1,4 +1,4 @@
-# CullBoost v1.0 Alpha 3
+# CullBoost v1.0 Alpha 4
 
 A client-side Fabric terrain-visibility engine prototype with configurable settings, chunk-mesh health diagnostics, and Sodium-aware feature ownership.
 
@@ -12,7 +12,7 @@ A client-side Fabric terrain-visibility engine prototype with configurable setti
 ## Configuration
 Install Mod Menu to get the CullBoost settings button in the Mods screen. Settings are also saved to config/cullboost.properties.
 
-The menu controls the master switch, terrain visibility systems, adaptive culling, debug data, Sodium compatibility, and the chunk-health watchdog. Recovery controls include:
+The menu controls the master switch, terrain visibility systems, adaptive culling, debug data, Sodium compatibility, and the chunk-health watchdog. The unstable startup OpenGL-version override has been removed; CullBoost leaves Minecraft's normal graphics-context creation untouched. Recovery controls include:
 - scan interval and number of loaded sections checked per scan;
 - automatic targeted chunk rebuilds;
 - per-chunk rebuild cooldown and retry count;
@@ -40,13 +40,12 @@ It still does not ship a live Vanilla or Sodium renderer adapter. Therefore, chu
 This separation avoids shipping unstable mixins or pretending that an engine-only prototype can see into every renderer.
 
 ## Safety and performance
-Unknown or weak occlusion evidence always renders. Diagnostics are sliced across client ticks, per-chunk repairs are rate-limited, and full reloads are globally throttled. OpenGL context creation can now request 4.6 (4.1 on macOS) through a startup Mixin. This is only a context request, not a driver upgrade; unsupported drivers may fail to create the window. GPU compute offload is not active until a live renderer adapter exists.
+Unknown or weak occlusion evidence always renders. Diagnostics are sliced across client ticks, per-chunk repairs are rate-limited, and full reloads are globally throttled. CullBoost does not modify GLFW context hints or force an OpenGL version. Minecraft and the graphics driver choose a supported context, avoiding startup failures caused by unsupported or mismatched context hooks. GPU compute offload is not active until a live renderer adapter exists.
 
 
 
-## Alpha 3: context and CPU scheduling
+## Alpha 4: context and CPU scheduling
 - All settings buttons have hover tooltips explaining their purpose, cost, limitations and restart requirements.
-- CullBoost requests an OpenGL 4.6 context by default (4.1 on macOS). Disable **Force OpenGL 4.6** in Mod Menu before restarting if the game fails to create its window. The request only changes GLFW context hints; it cannot add support missing from the GPU or driver.
 - The CullBoost BVH hierarchy builder now uses a configurable ForkJoin worker pool. **ALL** (the default) uses every logical processor visible to the JVM for parallelizable CullBoost work. This does not rewrite Minecraft's own chunk, render or server thread pools, and does not mean every game task can be run in parallel.
 - The worker-pool size and OpenGL context request are read at startup, so restart Minecraft after changing them.
 
