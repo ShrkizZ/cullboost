@@ -3,16 +3,20 @@ plugins {
 }
 
 group = 'dev.cullboost'
-version = '1.0.0-alpha.1'
+version = '1.0.0-alpha.2'
 
 repositories {
     maven { url = 'https://maven.fabricmc.net/' }
+    maven { url = 'https://maven.terraformersmc.com/' }
     mavenCentral()
 }
 
 dependencies {
     minecraft 'com.mojang:minecraft:26.2'
     implementation 'net.fabricmc:fabric-loader:0.19.3'
+
+    // Optional at runtime. Used only to compile the Mods Menu config-screen entrypoint.
+    modCompileOnly 'com.terraformersmc:modmenu:20.0.5'
 }
 
 java {

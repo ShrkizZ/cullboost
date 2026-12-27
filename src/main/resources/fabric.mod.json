@@ -1,10 +1,25 @@
 {
   "schemaVersion": 1,
   "id": "cullboost",
-  "version": "1.0.0-alpha.1",
+  "version": "1.0.0-alpha.2",
   "name": "CullBoost",
-  "description": "A renderer-agnostic terrain visibility engine prototype for Minecraft.",
+  "description": "Configurable terrain visibility engine with renderer-fed chunk health recovery and Sodium-aware feature ownership.",
   "environment": "client",
-  "entrypoints": { "client": ["dev.cullboost.CullBoostClient"] },
-  "depends": { "fabricloader": ">=0.19.3", "minecraft": "~26.2", "java": ">=25" }
+  "entrypoints": {
+    "client": ["dev.cullboost.CullBoostClient"],
+    "modmenu": ["dev.cullboost.CullBoostModMenu"]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~26.2",
+    "java": ">=25"
+  },
+  "custom": {
+    "modmenu": {
+      "links": {
+        "modmenu.modrinth": "https://modrinth.com/mod/cullboost",
+        "modmenu.issues": "https://github.com/ShrkizZ/cullboost/issues"
+      }
+    }
+  }
 }

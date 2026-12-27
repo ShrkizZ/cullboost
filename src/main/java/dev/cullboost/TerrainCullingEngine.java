@@ -45,7 +45,12 @@ public final class TerrainCullingEngine implements AutoCloseable {
         public boolean shouldRender(){return visibility!=Visibility.OCCLUDED||confidence.ordinal()<Confidence.HIGH.ordinal();}
     }
     public interface OcclusionOracle { boolean isDefinitelyOccluded(SectionSnapshot section,Camera camera); }
-    public interface RendererAdapter {
+
+    /**
+     * Renderer contract. Chunk diagnostics and rebuild callbacks are deliberately renderer-owned:
+     * Vanilla and Sodium must each provide a version-pinned adapter rather than sharing unstable internals.
+     */
+    public interface RendererAdapter extends ChunkHealthWatchdog.Adapter {
         String rendererId();
         boolean supportsTerrainSnapshots();
         void onCullBoostReady(TerrainCullingEngine engine);
@@ -58,6 +63,8 @@ public final class TerrainCullingEngine implements AutoCloseable {
         boolean leaf(){return leaves!=null;}
     }
 
+    private final CullBoostConfig config;
+    private final SodiumCompatibility sodium;
     private final ExecutorService worker=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"CullBoost-visibility");t.setDaemon(true);return t;});
     private final Map<SectionId,SectionSnapshot> sections=new ConcurrentHashMap<>();
     private final Map<SectionId,TemporalEntry> temporal=new ConcurrentHashMap<>();
@@ -69,29 +76,48 @@ public final class TerrainCullingEngine implements AutoCloseable {
     private volatile CompletableFuture<BvhNode> hierarchyBuild;
     private volatile double cullingStrength=.65,smoothedFrameMillis=16.6667;
     private volatile long lastAdaptNanos;
-    private volatile boolean enabled=true;
+    private volatile boolean localEnabled=true;
 
-    public void setEnabled(boolean value){enabled=value;}
-    public boolean isEnabled(){return enabled;}
+    public TerrainCullingEngine() {
+        this(new CullBoostConfig(java.nio.file.Path.of("cullboost.properties")),
+                new SodiumCompatibility(false, "not detected"));
+    }
+
+    public TerrainCullingEngine(CullBoostConfig config,SodiumCompatibility sodium) {
+        this.config=Objects.requireNonNull(config);
+        this.sodium=Objects.requireNonNull(sodium);
+        this.cullingStrength=config.initialCullingStrength;
+    }
+
+    public void setEnabled(boolean value){localEnabled=value;config.enabled=value;}
+    public boolean isEnabled(){return localEnabled&&config.enabled;}
+    public boolean isFeatureEnabled(CullBoostConfig.Feature feature){return isEnabled()&&sodium.isFeatureEnabled(config,feature);}
+    public String compatibilitySummary(){return sodium.summary(config);}
 
     /** Publish immutable section data from a renderer's chunk compiler. */
     public void publishSection(SectionSnapshot snapshot){
         sections.put(snapshot.id(),snapshot);dirty.remove(snapshot.id());
-        if(snapshot.vegetationOnly())vegetationGroups.computeIfAbsent(vegetationGroupKey(snapshot.id()),k->ConcurrentHashMap.newKeySet()).add(snapshot.id());
+        if(snapshot.vegetationOnly()&&isFeatureEnabled(CullBoostConfig.Feature.VEGETATION_GROUPING)){
+            vegetationGroups.computeIfAbsent(vegetationGroupKey(snapshot.id()),k->ConcurrentHashMap.newKeySet()).add(snapshot.id());
+        }
     }
     /** Dirty a changed section and its six neighbors; invalidate temporal answers. */
     public void markSectionDirty(SectionId id,long revision){
-        for(SectionId p:List.of(id,id.offset(0,1,0),id.offset(0,-1,0),id.offset(1,0,0),id.offset(-1,0,0),id.offset(0,0,1),id.offset(0,0,-1))){dirty.put(p,revision);temporal.remove(p);}
+        for(SectionId p:List.of(id,id.offset(0,1,0),id.offset(0,-1,0),id.offset(1,0,0),id.offset(-1,0,0),id.offset(0,0,1),id.offset(0,0,-1))){
+            dirty.put(p,revision);temporal.remove(p);
+        }
     }
 
     /** Build/replace a BVH asynchronously from a stable immutable copy. */
     public synchronized void rebuildHierarchyAsync(){
+        if(!isFeatureEnabled(CullBoostConfig.Feature.HIERARCHICAL_TERRAIN_CULLING))return;
         if(hierarchyBuild!=null&&!hierarchyBuild.isDone())return;
         List<SectionSnapshot> copy=List.copyOf(sections.values());
         hierarchyBuild=CompletableFuture.supplyAsync(()->buildBvh(copy),worker).thenApply(tree->{hierarchy=tree;rebuilt.increment();return tree;});
     }
     public List<SectionSnapshot> queryHierarchy(Predicate<Aabb> frustumTest){
-        BvhNode root=hierarchy;if(root==null)return List.of();
+        if(!isFeatureEnabled(CullBoostConfig.Feature.HIERARCHICAL_TERRAIN_CULLING))return List.copyOf(sections.values());
+        BvhNode root=hierarchy;if(root==null)return List.copyOf(sections.values());
         ArrayList<SectionSnapshot> found=new ArrayList<>();query(root,frustumTest,found);return List.copyOf(found);
     }
     private static void query(BvhNode n,Predicate<Aabb> test,List<SectionSnapshot> out){
@@ -110,15 +136,19 @@ public final class TerrainCullingEngine implements AutoCloseable {
         return new BvhNode(bounds,buildBvh(sorted.subList(0,mid)),buildBvh(sorted.subList(mid,sorted.size())),null);
     }
 
-    /** Reuse a result only when geometry revision and frame age still match. */
+    /** Reuse a result only when its geometry revision, feature ownership and frame age still match. */
     public Optional<Decision> temporalDecision(SectionSnapshot s,long frame,int maxAge){
+        if(!isFeatureEnabled(CullBoostConfig.Feature.TEMPORAL_CULLING))return Optional.empty();
         TemporalEntry e=temporal.get(s.id());
         if(e==null||e.geometryRevision()!=s.geometryRevision()||frame-e.frame()>maxAge||frame<e.frame())return Optional.empty();
         cacheHits.increment();return Optional.of(new Decision(s.id(),e.decision().visibility(),e.decision().confidence(),"temporal reuse",frame,false));
     }
     public Decision evaluate(SectionSnapshot s,Camera camera,OcclusionOracle oracle){
         tested.increment();
-        if(!enabled)return visible(s,camera,"disabled");
+        if(!isEnabled())return visible(s,camera,"CullBoost disabled");
+        if(!isFeatureEnabled(CullBoostConfig.Feature.HIERARCHICAL_TERRAIN_CULLING))
+            return visible(s,camera,sodium.delegates(CullBoostConfig.Feature.HIERARCHICAL_TERRAIN_CULLING,config)
+                    ?"terrain graph culling delegated to Sodium":"hierarchical culling disabled");
         if(dirty.containsKey(s.id())){uncertain.increment();return visible(s,camera,"geometry dirty");}
         Decision cached=temporalDecision(s,camera.frame(),2).orElse(null);if(cached!=null)return cached;
         if(oracle==null){uncertain.increment();return visible(s,camera,"no renderer occlusion oracle");}
@@ -133,19 +163,26 @@ public final class TerrainCullingEngine implements AutoCloseable {
     }
     private Decision visible(SectionSnapshot s,Camera c,String reason){return new Decision(s.id(),Visibility.VISIBLE,Confidence.CERTAIN,reason,c.frame(),false);}
 
-    /** Six-direction masks provide cheap conservative neighbor traversal. */
-    public boolean masksAllowTraversal(SectionSnapshot a,SectionSnapshot b,Direction face){return a.mask().mayConnect(b.mask(),face);}
+    /** Disabled or Sodium-owned masks always fail open and allow traversal. */
+    public boolean masksAllowTraversal(SectionSnapshot a,SectionSnapshot b,Direction face){
+        return !isFeatureEnabled(CullBoostConfig.Feature.CHUNK_OCCLUSION_MASKS)||a.mask().mayConnect(b.mask(),face);
+    }
 
     /** Vegetation-only sections are grouped into coarse 4x4 chunk buckets. */
-    public List<Set<SectionId>> vegetationGroups(){return vegetationGroups.values().stream().map(Set::copyOf).toList();}
+    public List<Set<SectionId>> vegetationGroups(){
+        if(!isFeatureEnabled(CullBoostConfig.Feature.VEGETATION_GROUPING))return List.of();
+        return vegetationGroups.values().stream().map(Set::copyOf).toList();
+    }
     private static long vegetationGroupKey(SectionId id){int x=Math.floorDiv(id.x(),4),z=Math.floorDiv(id.z(),4);return ((long)x<<32)^(z&0xffffffffL);}
 
     /** Cave graph edges must be supplied only after an adapter verifies a real portal. */
     public void connectCavePortal(SectionId a,SectionId b){
+        if(!isFeatureEnabled(CullBoostConfig.Feature.CAVE_PORTAL_VISIBILITY))return;
         cavePortals.computeIfAbsent(a,k->ConcurrentHashMap.newKeySet()).add(b);
         cavePortals.computeIfAbsent(b,k->ConcurrentHashMap.newKeySet()).add(a);
     }
     public Set<SectionId> reachableCaveSections(SectionId start,int maxVisited){
+        if(!isFeatureEnabled(CullBoostConfig.Feature.CAVE_PORTAL_VISIBILITY))return Set.of(start);
         Set<SectionId> seen=new HashSet<>();ArrayDeque<SectionId> q=new ArrayDeque<>();q.add(start);
         while(!q.isEmpty()&&seen.size()<maxVisited){SectionId p=q.removeFirst();if(!seen.add(p))continue;for(SectionId n:cavePortals.getOrDefault(p,Set.of()))if(!seen.contains(n))q.addLast(n);}
         return Set.copyOf(seen);
@@ -153,6 +190,7 @@ public final class TerrainCullingEngine implements AutoCloseable {
 
     /** Frame-time feedback with smoothing and hysteresis to avoid oscillation. */
     public void updateFrameTiming(double frameMillis,double targetMillis){
+        if(!isFeatureEnabled(CullBoostConfig.Feature.ADAPTIVE_CULLING))return;
         if(!Double.isFinite(frameMillis)||frameMillis<=0||!Double.isFinite(targetMillis)||targetMillis<=0)return;
         smoothedFrameMillis=smoothedFrameMillis*.9+frameMillis*.1;
         long now=System.nanoTime();if(now-lastAdaptNanos<250_000_000L)return;lastAdaptNanos=now;

@@ -1,39 +1,46 @@
-# CullBoost v1.0 Alpha 1
+# CullBoost v1.0 Alpha 2
 
-A clean restart focused on terrain visibility. This alpha replaces the previous particle/block-entity ray-culling prototype with a renderer-agnostic terrain-culling core.
+A client-side Fabric terrain-visibility engine prototype with configurable settings, chunk-mesh health diagnostics, and Sodium-aware feature ownership.
 
 ## Build target
 - Minecraft 26.2
 - Fabric Loader 0.19.3+
 - Java 25
 - Fabric Loom 1.20.2
+- Optional Mods Menu API: 20.0.5 (not a runtime dependency)
 
-## New core systems
-1. Hierarchical terrain culling: asynchronous BVH construction and frustum candidate queries over immutable section snapshots.
-2. Chunk mesh occlusion masks: compact six-direction connectivity masks for conservative neighbor traversal.
-3. Temporal culling: short-lived visibility reuse guarded by geometry revisions and frame age.
-4. Predictive occlusion groundwork: camera velocity is tracked; prediction is a hint and never independently hides terrain.
-5. Terrain change detection: dirty-section tracking invalidates temporal data for changed sections and adjacent sections.
-6. Vegetation occlusion groups: spatial grouping of vegetation-only section snapshots.
-7. Cave portal visibility: bounded graph traversal over adapter-confirmed cave portal connections.
-8. Occlusion confidence: unknown, dirty, missing-oracle and unproven results fail open (render).
-9. Adaptive culling: smoothed frame-time feedback adjusts culling strength with hysteresis.
+## Configuration
+Install Mod Menu to get the CullBoost settings button in the Mods screen. Settings are also saved to config/cullboost.properties.
 
-Also included: an immutable renderer-adapter contract and basic counters for a future debug visualizer/profiler.
+The menu controls the master switch, terrain visibility systems, adaptive culling, debug data, Sodium compatibility, and the chunk-health watchdog. Recovery controls include:
+- scan interval and number of loaded sections checked per scan;
+- automatic targeted chunk rebuilds;
+- rebuild cooldown and retry count;
+- optional F3+A-equivalent full reload fallback, with a global cooldown.
 
-## Important status: engine prototype, not yet live renderer integration
-This alpha contains the algorithm/data layer. It does not yet intercept Minecraft vanilla chunk draw submission or Sodium's renderer. A renderer adapter must publish immutable section snapshots, provide conservative occlusion evidence and camera/frame data, consume decisions before terrain draw submission, and connect cave portals only when an opening is verified.
+The watchdog checks renderer-provided mesh diagnostics: missing or empty meshes for non-empty sections, stale geometry revisions, invalid indices, non-finite vertex data, and explicit renderer-reported visual mismatches. It scans loaded sections in bounded batches and repairs the affected section first. A full reload is requested only after repeat failures and only when its fallback setting is enabled.
 
-Until an adapter is installed, the engine intentionally fails open and does not hide terrain. This is safer than pretending a generic mixin can correctly cull every renderer.
+It cannot reliably detect arbitrary visual glitches from the screen image alone. A renderer adapter must supply trustworthy diagnostics and execute rebuild requests on the correct client/render thread. The watchdog does not invoke F3+A by synthesizing a keypress.
 
-## OpenGL strategy
-CullBoost does not force a context version. OpenGL capability selection belongs to the active renderer/context bootstrap. A future adapter may select optional GPU paths after querying actual capabilities: compute shaders (4.3+), persistent mapped buffers (4.4+), direct state access (4.5+), and OpenGL 4.6-only features only when reported by the driver. The CPU culling engine remains usable when these features are unavailable. GPU acceleration will not be claimed unless an adapter implements and measures it.
+## Sodium compatibility
+Sodium 0.9.0+ for Minecraft 26.2 includes asynchronous graph occlusion culling. When auto compatibility is enabled, CullBoost delegates hierarchical terrain graph culling and chunk occlusion-mask traversal to Sodium so both mods do not do the same terrain-occlusion work twice.
 
-## Compatibility
-- Client-only Fabric mod.
-- No old particle culling, block-entity culling, sign-text culling, ray-casting cache, F8 HUD, or old properties config remains.
-- No Sodium internals are accessed by the core. Sodium integration must be a separate, version-pinned adapter.
-- Vanilla integration is also pending; this alpha currently provides the new engine foundation.
+This is an ownership hand-off inside CullBoost. It does not modify Sodium's private configuration or force-disable Sodium options. Features which are not equivalent to Sodium's graph occlusion remain controlled by their own CullBoost settings. The stored CullBoost preferences are preserved and become active again if Sodium is removed or automatic compatibility is turned off.
+
+## Renderer integration status
+This alpha adds the config UI, configuration persistence, the watchdog scheduler, diagnostics model, repair/escalation policy, and a version-aware Sodium ownership policy.
+
+It still does not ship a live Vanilla or Sodium renderer adapter. Therefore, chunk diagnostics are not yet collected and automatic chunk repairs do not run in-game until an adapter registers and calls the watchdog tick hook. The adapter must:
+1. publish immutable section snapshots and camera/frame data;
+2. provide conservative occlusion evidence and consume visibility decisions before terrain draw submission;
+3. return stable loaded-chunk diagnostic snapshots;
+4. request targeted rebuilds on its render thread and provide an all-chunks reload callback;
+5. connect cave portals only after verifying a real opening.
+
+This separation avoids shipping unstable mixins or pretending that an engine-only prototype can see into every renderer.
+
+## Safety and performance
+Unknown or weak occlusion evidence always renders. Diagnostics are sliced across client ticks, per-chunk repairs are rate-limited, and full reloads are globally throttled. OpenGL capability selection remains the active renderer's responsibility; CullBoost does not force an OpenGL version or claim GPU acceleration without a measured adapter implementation.
 
 ## Build
 Run Gradle build with Java 25. The output JAR is under build/libs/.

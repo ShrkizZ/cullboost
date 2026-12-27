@@ -1,0 +1,178 @@
+package dev.cullboost;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+import java.util.function.Consumer;
+
+/** Vanilla screen exposed through Mod Menu's config-screen API. */
+public final class CullBoostConfigScreen extends Screen {
+    private final Screen parent;
+    private final int page;
+    private final CullBoostConfig config = CullBoostClient.config();
+    private final SodiumCompatibility sodium = CullBoostClient.sodiumCompatibility();
+
+    public CullBoostConfigScreen(Screen parent) {
+        this(parent, 0);
+    }
+
+    private CullBoostConfigScreen(Screen parent, int page) {
+        super(Component.literal("CullBoost Settings"));
+        this.parent = parent;
+        this.page = page;
+    }
+
+    @Override
+    protected void init() {
+        int left = this.width / 2 - 190;
+        int right = this.width / 2 + 5;
+        int top = 52;
+        int row = 28;
+
+        switch (page) {
+            case 0 -> {
+                toggle("CullBoost enabled", () -> config.enabled, v -> config.enabled = v, left, top);
+                toggle("Adaptive culling", () -> config.adaptiveCulling, v -> config.adaptiveCulling = v, right, top);
+                toggle("Debug overlay data", () -> config.debugOverlay, v -> config.debugOverlay = v, left, top + row);
+                toggle("Auto Sodium compatibility", () -> config.autoSodiumCompatibility,
+                        v -> config.autoSodiumCompatibility = v, right, top + row);
+                cycle("Culling strength", new double[]{0.25, 0.50, 0.65, 0.80, 1.00},
+                        config.initialCullingStrength, v -> config.initialCullingStrength = v, left, top + row * 2);
+                cycle("Target frame time", new int[]{8, 11, 17, 22, 33}, config.targetFrameTimeMs,
+                        v -> config.targetFrameTimeMs = v, right, top + row * 2);
+            }
+            case 1 -> {
+                toggle("Hierarchical terrain culling", () -> config.hierarchicalCulling, v -> config.hierarchicalCulling = v, left, top);
+                toggle("Chunk occlusion masks", () -> config.chunkOcclusionMasks, v -> config.chunkOcclusionMasks = v, right, top);
+                toggle("Temporal visibility cache", () -> config.temporalCulling, v -> config.temporalCulling = v, left, top + row);
+                toggle("Predictive visibility hints", () -> config.predictiveOcclusion, v -> config.predictiveOcclusion = v, right, top + row);
+                toggle("Vegetation groups", () -> config.vegetationGrouping, v -> config.vegetationGrouping = v, left, top + row * 2);
+                toggle("Cave portal visibility", () -> config.cavePortalVisibility, v -> config.cavePortalVisibility = v, right, top + row * 2);
+            }
+            case 2 -> {
+                toggle("Chunk health watchdog", () -> config.healthWatchdog, v -> config.healthWatchdog = v, left, top);
+                toggle("Automatically repair chunks", () -> config.autoRepairChunks, v -> config.autoRepairChunks = v, right, top);
+                toggle("F3+A full-reload fallback", () -> config.fullReloadFallback, v -> config.fullReloadFallback = v, left, top + row);
+                cycle("Scan interval (ms)", new int[]{250, 500, 1000, 2000, 5000},
+                        config.scanIntervalMs, v -> config.scanIntervalMs = v, right, top + row);
+                cycle("Chunks checked per scan", new int[]{8, 16, 32, 64, 128, 256},
+                        config.chunksPerScan, v -> config.chunksPerScan = v, left, top + row * 2);
+                cycle("Repair cooldown (s)", new int[]{2, 5, 10, 20, 30, 60},
+                        config.repairCooldownSeconds, v -> config.repairCooldownSeconds = v, right, top + row * 2);
+                cycle("Repairs before full reload", new int[]{1, 2, 3, 4, 5},
+                        config.maxRepairAttempts, v -> config.maxRepairAttempts = v, left, top + row * 3);
+            }
+            case 3 -> {
+                addButton("Auto hand-off: " + (config.autoSodiumCompatibility ? "ON" : "OFF"),
+                        left, top, () -> {
+                            config.autoSodiumCompatibility = !config.autoSodiumCompatibility;
+                            saveAndRefresh();
+                        });
+                addButton("Restore defaults", right, top, this::restoreDefaults);
+            }
+            default -> { }
+        }
+
+        addButton("General", left, this.height - 54, () -> openPage(0));
+        addButton("Terrain", left + 96, this.height - 54, () -> openPage(1));
+        addButton("Recovery", left + 192, this.height - 54, () -> openPage(2));
+        addButton("Sodium", left + 288, this.height - 54, () -> openPage(3));
+        addButton("Done", this.width / 2 - 75, this.height - 26, this::closeAndSave);
+    }
+
+    private void toggle(String label, java.util.function.BooleanSupplier getter,
+                        Consumer<Boolean> setter, int x, int y) {
+        addButton(label + ": " + (getter.getAsBoolean() ? "ON" : "OFF"), x, y, () -> {
+            setter.accept(!getter.getAsBoolean());
+            saveAndRefresh();
+        });
+    }
+
+    private void cycle(String label, int[] values, int current, Consumer<Integer> setter, int x, int y) {
+        addButton(label + ": " + current, x, y, () -> {
+            int index = 0;
+            for (int i = 0; i < values.length; i++) if (values[i] == current) index = i;
+            setter.accept(values[(index + 1) % values.length]);
+            saveAndRefresh();
+        });
+    }
+
+    private void cycle(String label, double[] values, double current, Consumer<Double> setter, int x, int y) {
+        addButton(label + ": " + String.format(java.util.Locale.ROOT, "%.2f", current), x, y, () -> {
+            int index = 0;
+            for (int i = 0; i < values.length; i++) if (Math.abs(values[i] - current) < 0.001) index = i;
+            setter.accept(values[(index + 1) % values.length]);
+            saveAndRefresh();
+        });
+    }
+
+    private void addButton(String label, int x, int y, Runnable action) {
+        this.addRenderableWidget(Button.builder(Component.literal(label), button -> action.run())
+                .bounds(x, y, 185, 20).build());
+    }
+
+    private void openPage(int target) {
+        this.minecraft.setScreen(new CullBoostConfigScreen(parent, target));
+    }
+
+    private void saveAndRefresh() {
+        config.save();
+        this.minecraft.setScreen(new CullBoostConfigScreen(parent, page));
+    }
+
+    private void restoreDefaults() {
+        config.enabled = true;
+        config.hierarchicalCulling = true;
+        config.chunkOcclusionMasks = true;
+        config.temporalCulling = true;
+        config.predictiveOcclusion = true;
+        config.vegetationGrouping = true;
+        config.cavePortalVisibility = true;
+        config.adaptiveCulling = true;
+        config.healthWatchdog = true;
+        config.autoRepairChunks = true;
+        config.fullReloadFallback = true;
+        config.autoSodiumCompatibility = true;
+        config.debugOverlay = false;
+        config.scanIntervalMs = 1000;
+        config.chunksPerScan = 32;
+        config.repairCooldownSeconds = 10;
+        config.maxRepairAttempts = 2;
+        config.fullReloadCooldownSeconds = 60;
+        config.targetFrameTimeMs = 17;
+        config.initialCullingStrength = 0.65;
+        saveAndRefresh();
+    }
+
+    private void closeAndSave() {
+        config.save();
+        this.minecraft.setScreen(parent);
+    }
+
+    @Override
+    public void onClose() {
+        closeAndSave();
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        graphics.drawCenteredString(this.font, "CullBoost Settings", this.width / 2, 18, 0xFFFFFF);
+        String[] pages = {"General", "Terrain", "Chunk recovery", "Sodium compatibility"};
+        graphics.drawCenteredString(this.font, pages[page], this.width / 2, 34, 0xA0D8FF);
+        if (page == 3) {
+            graphics.drawCenteredString(this.font, sodium.summary(config), this.width / 2,
+                    94, sodium.isInstalled() ? 0xA0E0A0 : 0xBBBBBB);
+            graphics.drawCenteredString(this.font, "When enabled, duplicate terrain graph work is delegated to Sodium.",
+                    this.width / 2, 112, 0xBBBBBB);
+            graphics.drawCenteredString(this.font, "CullBoost does not edit Sodium's private settings.",
+                    this.width / 2, 128, 0xBBBBBB);
+        }
+        if (page == 2) {
+            graphics.drawCenteredString(this.font, "Checks renderer-reported mesh faults; repairs are throttled.",
+                    this.width / 2, this.height - 72, 0xBBBBBB);
+        }
+    }
+}
