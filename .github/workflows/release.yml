@@ -1,0 +1,51 @@
+name: publish-release
+
+on:
+  create:
+    branches:
+      - 'release/**'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    if: github.ref_type == 'branch' && startsWith(github.ref, 'refs/heads/release/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 9.9.4
+
+      - name: Build release JAR
+        run: |
+          gradle clean build
+          test -f build/libs/cullboost-1.0.0.jar
+          cp build/libs/cullboost-1.0.0.jar CullBoost-v1.0.jar
+
+      - name: Create GitHub Release with the JAR asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > release-notes.md <<'EOF'
+          # CullBoost v1.0
+
+          Client-side Fabric mod for Minecraft 26.2, Fabric Loader 0.19.3+, and Java 25.
+
+          The downloadable asset is the standalone CullBoost-v1.0.jar file, not an Actions artifact ZIP.
+
+          See the repository README for feature descriptions and renderer-integration requirements.
+          EOF
+          gh release create v1.0 CullBoost-v1.0.jar \
+            --target "${GITHUB_SHA}" \
+            --title "CullBoost v1.0" \
+            --notes-file release-notes.md

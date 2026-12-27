@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "cullboost",
-  "version": "1.0.0-alpha.4",
+  "version": "1.0.0",
   "name": "CullBoost",
-  "description": "Configurable terrain visibility engine with renderer-fed chunk health recovery and Sodium-aware feature ownership.",
+  "description": "Configurable client-side performance utilities and terrain visibility framework with Sodium-aware feature ownership.",
   "environment": "client",
   "entrypoints": {
     "client": ["dev.cullboost.CullBoostClient"],
