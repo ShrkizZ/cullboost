@@ -1,5 +1,6 @@
 package dev.cullboost.mixin;
 
+import dev.cullboost.CullBoostConfig;
 import dev.cullboost.Visibility;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.SingleQuadParticle;
@@ -13,8 +14,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class SingleQuadParticleMixin {
     @Inject(method = "extract", at = @At("HEAD"), cancellable = true)
     private void cullboost$hidden(CallbackInfo ci) {
-        Vec3 c = ((Particle) (Object) this).getBoundingBox().getCenter();
-        if (!Visibility.isVisible((int) Math.floor(c.x), (int) Math.floor(c.y), (int) Math.floor(c.z))) {
+        if (!CullBoostConfig.enabled || !CullBoostConfig.particleVisibilityCulling) return;
+
+        Vec3 centre = ((Particle) (Object) this).getBoundingBox().getCenter();
+        if (!Visibility.isVisible(
+                (int) Math.floor(centre.x),
+                (int) Math.floor(centre.y),
+                (int) Math.floor(centre.z))) {
             ci.cancel();
         }
     }

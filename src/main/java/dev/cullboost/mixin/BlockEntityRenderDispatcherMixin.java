@@ -1,6 +1,7 @@
 package dev.cullboost.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
+import dev.cullboost.CullBoostConfig;
 import dev.cullboost.Visibility;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
@@ -21,38 +22,43 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class BlockEntityRenderDispatcherMixin {
     private static final double SIGN_TEXT_RANGE = 32;
 
-    // Returning null means "don't draw this block entity this frame".
     @Inject(method = "tryExtractRenderState", at = @At("HEAD"), cancellable = true)
     private void cullboost$hidden(CallbackInfoReturnable<Object> cir,
                                   @Local(argsOnly = true) BlockEntity be) {
+        if (!CullBoostConfig.enabled || !CullBoostConfig.blockEntityVisibilityCulling) return;
         if (be instanceof PistonMovingBlockEntity) return;
+
         var renderer = ((BlockEntityRenderDispatcher) (Object) this).getRenderer(be);
-        // Beacon beams and similar stay visible from anywhere.
         if (renderer == null || renderer.shouldRenderOffScreen()) return;
 
-        BlockPos p = be.getBlockPos();
-        if (Visibility.isVisible(p.getX(), p.getY(), p.getZ())) return;
-        // Banners stick out above or below their own block.
+        BlockPos position = be.getBlockPos();
+        if (Visibility.isVisibleWide(position.getX(), position.getY(), position.getZ())) return;
+
+        // Banners extend beyond the block that stores their block entity.
         if (be instanceof BannerBlockEntity
-                && (Visibility.isVisible(p.getX(), p.getY() + 1, p.getZ())
-                || Visibility.isVisible(p.getX(), p.getY() - 1, p.getZ()))) return;
+                && (Visibility.isVisibleWide(position.getX(), position.getY() + 1, position.getZ())
+                || Visibility.isVisibleWide(position.getX(), position.getY() - 1, position.getZ()))) {
+            return;
+        }
+
         cir.setReturnValue(null);
     }
 
     @Inject(method = "tryExtractRenderState", at = @At("RETURN"))
     private void cullboost$signText(CallbackInfoReturnable<Object> cir,
                                     @Local(argsOnly = true) BlockEntity be) {
+        if (!CullBoostConfig.enabled || !CullBoostConfig.signTextDistanceCulling) return;
         if (!(cir.getReturnValue() instanceof SignRenderState state)
                 || !(be instanceof SignBlockEntity sign)) return;
 
-        Minecraft mc = Minecraft.getInstance();
-        var cam = mc.gameRenderer.mainCamera().position();
-        if (Vec3.atCenterOf(be.getBlockPos()).distanceToSqr(cam)
+        Minecraft minecraft = Minecraft.getInstance();
+        Vec3 camera = minecraft.gameRenderer.mainCamera().position();
+        if (Vec3.atCenterOf(be.getBlockPos()).distanceToSqr(camera)
                 > SIGN_TEXT_RANGE * SIGN_TEXT_RANGE) {
             state.frontText = new SignText();
             state.backText = new SignText();
-        } else if (mc.player != null && mc.options.getCameraType().isFirstPerson()) {
-            if (sign.isFacingFrontText(mc.player)) state.backText = new SignText();
+        } else if (minecraft.player != null && minecraft.options.getCameraType().isFirstPerson()) {
+            if (sign.isFacingFrontText(minecraft.player)) state.backText = new SignText();
             else state.frontText = new SignText();
         }
     }
