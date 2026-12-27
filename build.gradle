@@ -16,7 +16,7 @@ dependencies {
     implementation 'net.fabricmc:fabric-loader:0.19.3'
 
     // Optional at runtime. Used only to compile the Mods Menu config-screen entrypoint.
-    modCompileOnly 'com.terraformersmc:modmenu:20.0.5'
+    compileOnly 'com.terraformersmc:modmenu:20.0.5'
 }
 
 java {
