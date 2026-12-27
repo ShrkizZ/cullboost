@@ -37,6 +37,14 @@ public final class CullBoostConfig {
     public volatile boolean fullReloadFallback = true;
     public volatile boolean autoSodiumCompatibility = true;
     public volatile boolean debugOverlay = false;
+    public volatile boolean entityBudget = true;
+    public volatile boolean particleBudget = true;
+    public volatile boolean dynamicRenderDistance = true;
+    public volatile boolean compactMeshHints = true;
+    public volatile boolean incrementalUpdates = true;
+    public volatile boolean drawBatching = true;
+    public volatile boolean autoBenchmark = true;
+    public volatile boolean gpuCompute = true;
     /** 0 means use all logical processors available to the JVM. */
     public volatile int workerThreads = 0;
 
@@ -90,6 +98,14 @@ public final class CullBoostConfig {
         p.setProperty("fullReloadFallback", Boolean.toString(fullReloadFallback));
         p.setProperty("autoSodiumCompatibility", Boolean.toString(autoSodiumCompatibility));
         p.setProperty("debugOverlay", Boolean.toString(debugOverlay));
+        p.setProperty("entityBudget", Boolean.toString(entityBudget));
+        p.setProperty("particleBudget", Boolean.toString(particleBudget));
+        p.setProperty("dynamicRenderDistance", Boolean.toString(dynamicRenderDistance));
+        p.setProperty("compactMeshHints", Boolean.toString(compactMeshHints));
+        p.setProperty("incrementalUpdates", Boolean.toString(incrementalUpdates));
+        p.setProperty("drawBatching", Boolean.toString(drawBatching));
+        p.setProperty("autoBenchmark", Boolean.toString(autoBenchmark));
+        p.setProperty("gpuCompute", Boolean.toString(gpuCompute));
         p.setProperty("workerThreads", Integer.toString(workerThreads));
         p.setProperty("scanIntervalMs", Integer.toString(scanIntervalMs));
         p.setProperty("chunksPerScan", Integer.toString(chunksPerScan));
@@ -129,6 +145,14 @@ public final class CullBoostConfig {
             fullReloadFallback = bool(p, "fullReloadFallback", fullReloadFallback);
             autoSodiumCompatibility = bool(p, "autoSodiumCompatibility", autoSodiumCompatibility);
             debugOverlay = bool(p, "debugOverlay", debugOverlay);
+            entityBudget = bool(p, "entityBudget", entityBudget);
+            particleBudget = bool(p, "particleBudget", particleBudget);
+            dynamicRenderDistance = bool(p, "dynamicRenderDistance", dynamicRenderDistance);
+            compactMeshHints = bool(p, "compactMeshHints", compactMeshHints);
+            incrementalUpdates = bool(p, "incrementalUpdates", incrementalUpdates);
+            drawBatching = bool(p, "drawBatching", drawBatching);
+            autoBenchmark = bool(p, "autoBenchmark", autoBenchmark);
+            gpuCompute = bool(p, "gpuCompute", gpuCompute);
             workerThreads = clamp(integer(p, "workerThreads", workerThreads), 0, 64);
             scanIntervalMs = clamp(integer(p, "scanIntervalMs", scanIntervalMs), 100, 10000);
             chunksPerScan = clamp(integer(p, "chunksPerScan", chunksPerScan), 1, 512);

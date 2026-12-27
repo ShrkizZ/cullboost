@@ -44,6 +44,15 @@ public final class CullBoostConfigScreen extends Screen {
             Map.entry("Terrain", "Terrain visibility and spatial grouping options."),
             Map.entry("Recovery", "Chunk mesh diagnostics, repair attempts and full-reload safety limits."),
             Map.entry("System & Sodium", "CullBoost worker-pool size and Sodium feature ownership."),
+            Map.entry("Entity render budget", "Skips only non-critical entities that are outside the frustum or below a projected-size threshold. Renderer integration is required."),
+            Map.entry("Particle budget", "Provides a per-frame particle admission budget. Critical gameplay particles must bypass it."),
+            Map.entry("Dynamic render distance", "Calculates a suggested render-distance adjustment from measured frame time; it does not silently change video settings."),
+            Map.entry("Compact mesh hints", "Exposes safe index-width and mesh-size decisions for a renderer adapter. It does not rewrite Sodium meshes."),
+            Map.entry("Incremental mesh updates", "Tracks dirty sections so an adapter can rebuild only affected geometry and neighbors."),
+            Map.entry("Draw-call batching", "Provides stable material/state sort keys for compatible opaque submissions; translucent order must be preserved."),
+            Map.entry("Automatic benchmark", "Compares before/after frame-time samples and flags regressions. A renderer profiler must supply valid measurements."),
+            Map.entry("GPU compute visibility", "Requests GPU visibility work only through a registered backend with OpenGL 4.3+ support. Otherwise CPU fallback remains active."),
+            Map.entry("Performance", "Entity/particle budgets, render-distance guidance, mesh utilities, batching, benchmarking and optional GPU visibility."),
             Map.entry("Done", "Save the current settings and return to the previous screen.")
     );
 
@@ -108,13 +117,24 @@ public final class CullBoostConfigScreen extends Screen {
                 addButton("Restore defaults", right, top, this::restoreDefaults);
                 workerThreads(left, right, top + row);
             }
+            case 4 -> {
+                toggle("Entity render budget", () -> config.entityBudget, v -> config.entityBudget = v, left, top);
+                toggle("Particle budget", () -> config.particleBudget, v -> config.particleBudget = v, right, top);
+                toggle("Dynamic render distance", () -> config.dynamicRenderDistance, v -> config.dynamicRenderDistance = v, left, top + row);
+                toggle("Compact mesh hints", () -> config.compactMeshHints, v -> config.compactMeshHints = v, right, top + row);
+                toggle("Incremental mesh updates", () -> config.incrementalUpdates, v -> config.incrementalUpdates = v, left, top + row * 2);
+                toggle("Draw-call batching", () -> config.drawBatching, v -> config.drawBatching = v, right, top + row * 2);
+                toggle("Automatic benchmark", () -> config.autoBenchmark, v -> config.autoBenchmark = v, left, top + row * 3);
+                toggle("GPU compute visibility", () -> config.gpuCompute, v -> config.gpuCompute = v, right, top + row * 3);
+            }
             default -> { }
         }
 
         addNavButton("General", left, this.height - 54, () -> openPage(0));
-        addNavButton("Terrain", left + 96, this.height - 54, () -> openPage(1));
-        addNavButton("Recovery", left + 192, this.height - 54, () -> openPage(2));
-        addNavButton("Sodium", left + 288, this.height - 54, () -> openPage(3));
+        addNavButton("Terrain", left + 76, this.height - 54, () -> openPage(1));
+        addNavButton("Recovery", left + 152, this.height - 54, () -> openPage(2));
+        addNavButton("Sodium", left + 228, this.height - 54, () -> openPage(3));
+        addNavButton("Perf", left + 304, this.height - 54, () -> openPage(4));
         addButton("Done", this.width / 2 - 75, this.height - 26, this::closeAndSave);
     }
 
@@ -171,7 +191,7 @@ public final class CullBoostConfigScreen extends Screen {
     private void addNavButton(String label, int x, int y, Runnable action) {
         this.addRenderableWidget(Button.builder(Component.literal(label), button -> action.run())
                 .tooltip(Tooltip.create(Component.literal(tooltipText(label))))
-                .bounds(x, y, 90, 20).build());
+                .bounds(x, y, 70, 20).build());
     }
 
     private void openPage(int target) {
@@ -198,6 +218,14 @@ public final class CullBoostConfigScreen extends Screen {
         config.fullReloadFallback = true;
         config.autoSodiumCompatibility = true;
         config.debugOverlay = false;
+        config.entityBudget = true;
+        config.particleBudget = true;
+        config.dynamicRenderDistance = true;
+        config.compactMeshHints = true;
+        config.incrementalUpdates = true;
+        config.drawBatching = true;
+        config.autoBenchmark = true;
+        config.gpuCompute = true;
         config.workerThreads = 0;
         config.scanIntervalMs = 1000;
         config.chunksPerScan = 32;
@@ -224,7 +252,7 @@ public final class CullBoostConfigScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         graphics.centeredText(this.font, "CullBoost Settings", this.width / 2, 18, 0xFFFFFF);
-        String[] pages = {"General", "Terrain", "Chunk recovery", "System & Sodium"};
+        String[] pages = {"General", "Terrain", "Chunk recovery", "System & Sodium", "Performance"};
         graphics.centeredText(this.font, pages[page], this.width / 2, 34, 0xA0D8FF);
         if (page == 3) {
             graphics.centeredText(this.font, sodium.summary(config), this.width / 2,
@@ -237,6 +265,10 @@ public final class CullBoostConfigScreen extends Screen {
         if (page == 2) {
             graphics.centeredText(this.font, "Checks renderer-reported mesh faults; repairs are throttled.",
                     this.width / 2, this.height - 72, 0xBBBBBB);
+        }
+        if (page == 4) {
+            graphics.centeredText(this.font, "Renderer-dependent features need a compatible adapter.", this.width / 2, this.height - 72, 0xBBBBBB);
+            graphics.centeredText(this.font, "GPU compute requires OpenGL 4.3+ and a GPU backend.", this.width / 2, this.height - 60, 0xBBBBBB);
         }
     }
 }

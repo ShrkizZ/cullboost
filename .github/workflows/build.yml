@@ -15,5 +15,5 @@ jobs:
       - run: gradle build
       - uses: actions/upload-artifact@v7
         with:
-          name: cullboost-v1-alpha-4
+          name: cullboost-v1-alpha-5
           path: build/libs/*.jar
