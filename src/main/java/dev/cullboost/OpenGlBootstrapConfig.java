@@ -11,7 +11,14 @@ import java.util.Properties;
 public final class OpenGlBootstrapConfig {
     private OpenGlBootstrapConfig() { }
 
+    // Loaded once: Window's constructor calls GLFW window hints many times during startup.
+    private static final boolean FORCE_OPEN_GL_46 = readForceOpenGl46();
+
     public static boolean forceOpenGl46() {
+        return FORCE_OPEN_GL_46;
+    }
+
+    private static boolean readForceOpenGl46() {
         Path file = FabricLoader.getInstance().getConfigDir().resolve("cullboost.properties");
         if (!Files.isRegularFile(file)) return true;
         Properties properties = new Properties();
