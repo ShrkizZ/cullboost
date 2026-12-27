@@ -1,27 +1,19 @@
-# CullBoost v1.0 Alpha 5 (preview)
+# CullBoost v1.0
 
-Client-side Fabric optimization framework targeting Minecraft 26.2, Fabric Loader 0.19.3+, Java 25.
+Client-side Fabric mod targeting Minecraft 26.2, Fabric Loader 0.19.3+, and Java 25.
 
-## What this preview adds
-- Performance settings page for entity budget, particle budget, dynamic render-distance guidance, compact-mesh hints, incremental dirty-section queues, opaque draw batching, automatic benchmark collection, and optional GPU visibility.
-- Conservative utility implementations in OptimizationSuite: critical-object protection, per-frame particle admission, index-width selection, opaque sort keys, bounded byte-array pooling, dirty-section coalescing, render-distance recommendations, benchmark comparison, and adaptive worker budgeting.
-- GPU visibility backend SPI gated to OpenGL 4.3+ and the context thread. It falls back when no compatible backend exists or dispatch fails.
-- Version bumped to Alpha 5. Existing chunk-health and Sodium ownership policies are retained.
+## Included
+- Mod Menu settings pages for general controls, terrain visibility, chunk recovery, Sodium compatibility, and performance options.
+- Configuration persistence in config/cullboost.properties, including hover descriptions for settings.
+- Chunk-health diagnostic and recovery policy with bounded scanning, targeted-rebuild requests, retry limits, and a throttled full-reload fallback.
+- Sodium-aware ownership policy that avoids duplicating Sodium 0.9.0+ terrain graph occlusion.
+- Conservative optimization utilities for critical-object protection, particle admission budgets, index-width selection, opaque sort keys, bounded byte-array pooling, dirty-section coalescing, render-distance recommendations, benchmark comparisons, and worker budgeting.
 
-## GPU / CPU reality
-Minecraft already uses the GPU for rasterization and shader execution. CPU work includes world simulation, chunk building, scheduling, and draw submission. CullBoost cannot move all Minecraft work from CPU to GPU. GPU compute is an optional path for suitable visibility calculations only. No OpenGL version is forced and no GL context is created by CullBoost.
+## GPU / CPU behavior
+Minecraft already uses the GPU for rasterization and shader execution. CPU work still includes world simulation, chunk building, scheduling, and draw submission. CullBoost does not force OpenGL 4.6 or move all Minecraft work from the CPU to the GPU. Its optional GPU visibility interface requires OpenGL 4.3+ and a registered backend; it falls back when a compatible backend is unavailable or dispatch fails.
 
-## Critical integration limitation
-This is an adapter-driven preview, not a finished production renderer replacement. The repository does not yet include a live, version-pinned Vanilla or Sodium renderer adapter. Therefore renderer-dependent settings are dormant until an adapter publishes real section/entity/particle data and consumes the decisions. The new GPU interface is an SPI; there is not yet a bundled GL compute shader implementation or a live terrain submission hook. No FPS gain is claimed until measured in-game.
+## Renderer integration status
+This release includes the configuration, compatibility, diagnostic, recovery-policy, and adapter-facing optimization components. The repository does not yet bundle a version-pinned live Vanilla/Sodium renderer adapter or a GL compute shader implementation. Renderer-dependent features therefore require a compatible adapter to connect real renderer data and consume the decisions. The chunk-health watchdog likewise needs a renderer adapter to supply live mesh diagnostics and execute rebuild requests. These limitations are kept explicit so settings are not mistaken for active renderer hooks.
 
-A real adapter must:
-1. publish immutable terrain snapshots and camera state;
-2. feed conservative current-frame visibility data to the culling engine;
-3. consume entity/particle budget decisions in the correct render passes;
-4. submit opaque draw batches without reordering translucent geometry;
-5. connect GPU compute only on the render/context thread and retain a CPU fallback;
-6. provide per-feature before/after timings for the benchmark controller;
-7. provide chunk diagnostics and schedule repairs on the client/render thread.
-
-## Safety
-Unknown visibility always renders. Critical entities/particles bypass budgets. Dynamic render distance is advisory and does not change video settings automatically. Sodium's own terrain graph occlusion is not duplicated. Do not treat this alpha as an official release; test it in a copied instance and report logs/crashes/performance measurements.
+## Safety and compatibility
+Unknown or weak visibility evidence must render rather than risk missing terrain. Critical entities and particles bypass budgets. Dynamic render distance is advisory and does not silently change video settings. Translucent draw order must be preserved. CullBoost leaves Minecraft's graphics-context creation untouched.
