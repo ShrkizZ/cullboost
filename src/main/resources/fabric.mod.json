@@ -1,22 +1,10 @@
 {
   "schemaVersion": 1,
   "id": "cullboost",
-  "version": "2.0.0-alpha.1",
+  "version": "1.0.0-alpha.1",
   "name": "CullBoost",
-  "description": "Client-side rendering workload optimizations and diagnostics for Minecraft 26.2.",
+  "description": "A renderer-agnostic terrain visibility engine prototype for Minecraft.",
   "environment": "client",
-  "entrypoints": {
-    "client": [
-      "dev.cullboost.CullBoostClient"
-    ]
-  },
-  "mixins": [
-    "cullboost.mixins.json"
-  ],
-  "depends": {
-    "fabricloader": ">=0.19.3",
-    "minecraft": "~26.2",
-    "java": ">=25",
-    "fabric-api": "*"
-  }
+  "entrypoints": { "client": ["dev.cullboost.CullBoostClient"] },
+  "depends": { "fabricloader": ">=0.19.3", "minecraft": "~26.2", "java": ">=25" }
 }

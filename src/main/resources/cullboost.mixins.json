@@ -1,7 +1,0 @@
-{
-  "required": true,
-  "package": "dev.cullboost.mixin",
-  "compatibilityLevel": "JAVA_25",
-  "client": ["BlockEntityRenderDispatcherMixin", "SingleQuadParticleMixin"],
-  "injectors": { "defaultRequire": 1 }
-}
