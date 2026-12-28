@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "cullboost",
-  "version": "1.0.0",
+  "version": "1.1.0-mc26.3",
   "name": "CullBoost",
   "description": "Configurable client-side performance utilities and terrain visibility framework with Sodium-aware feature ownership.",
   "environment": "client",
@@ -10,8 +10,8 @@
     "modmenu": ["dev.cullboost.CullBoostModMenu"]
   },
   "depends": {
-    "fabricloader": ">=0.19.3",
-    "minecraft": "~26.2",
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.3",
     "java": ">=25"
   },
   "custom": {
