@@ -1,5 +1,5 @@
 name: build
-on: [push, workflow_dispatch]
+on: [push, pull_request, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -11,9 +11,13 @@ jobs:
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: 9.9.4
-      - run: gradle build
+          gradle-version: 9.6.0
+      - name: Build and verify remapped JAR
+        run: |
+          gradle clean build
+          test -f build/libs/CullBoost-1.1.0-mc26.3.jar
+          jar tf build/libs/CullBoost-1.1.0-mc26.3.jar | grep -q '^fabric.mod.json$'
       - uses: actions/upload-artifact@v7
         with:
-          name: cullboost-v1.0.0
-          path: build/libs/*.jar
+          name: cullboost-mc26.3-${{ github.sha }}
+          path: build/libs/CullBoost-1.1.0-mc26.3.jar

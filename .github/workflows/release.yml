@@ -1,51 +1,48 @@
 name: publish-release
 
 on:
-  create:
-    branches:
-      - 'release/**'
+  push:
+    tags:
+      - 'v1.1.0-mc26.3'
 
 permissions:
   contents: write
 
 jobs:
   build-and-publish:
-    if: github.ref_type == 'branch' && startsWith(github.ref, 'refs/heads/release/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
-
+          ref: ${{ github.ref }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 25
-
       - uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: 9.9.4
-
+          gradle-version: 9.6.0
       - name: Build release JAR
         run: |
           gradle clean build
-          test -f build/libs/cullboost-1.0.0.jar
-          cp build/libs/cullboost-1.0.0.jar CullBoost-v1.0.jar
-
-      - name: Create GitHub Release with the JAR asset
+          test -f build/libs/CullBoost-1.1.0-mc26.3.jar
+          jar tf build/libs/CullBoost-1.1.0-mc26.3.jar | grep -q '^fabric.mod.json$'
+      - name: Create GitHub Release with the standalone JAR
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > release-notes.md <<'EOF'
-          # CullBoost v1.0
+          # CullBoost 1.1.0 — Minecraft 26.3
 
-          Client-side Fabric mod for Minecraft 26.2, Fabric Loader 0.19.3+, and Java 25.
+          Client-side Fabric port for Minecraft 26.3, Fabric Loader 0.19.5+, and Java 25.
 
-          The downloadable asset is the standalone CullBoost-v1.0.jar file, not an Actions artifact ZIP.
+          - Updated Minecraft, Loader, Loom, and Mod Menu build targets for 26.3.
+          - Retained the configurable settings, Sodium-aware feature ownership, diagnostic/recovery policies, and adapter-facing optimization utilities.
+          - Kept renderer and GPU-compute integration limitations explicit; no unsupported OpenGL version is forced.
 
-          See the repository README for feature descriptions and renderer-integration requirements.
+          Download CullBoost-1.1.0-mc26.3.jar and place it in your Fabric instance's mods folder. Mod Menu 21.0.3+ is recommended for the settings screen.
           EOF
-          gh release create v1.0 CullBoost-v1.0.jar \
-            --target "${GITHUB_SHA}" \
-            --title "CullBoost v1.0" \
+          gh release create "${GITHUB_REF_NAME}" build/libs/CullBoost-1.1.0-mc26.3.jar \
+            --verify-tag \
+            --title "CullBoost 1.1.0 for Minecraft 26.3" \
             --notes-file release-notes.md
