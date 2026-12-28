@@ -1,6 +1,9 @@
 name: publish-release
 
 on:
+  create:
+    branches:
+      - 'release/**'
   push:
     tags:
       - 'v1.1.0-mc26.3'
@@ -10,11 +13,12 @@ permissions:
 
 jobs:
   build-and-publish:
+    if: (github.event_name == 'create' && github.ref_type == 'branch' && startsWith(github.ref, 'refs/heads/release/')) || (github.event_name == 'push' && github.ref_type == 'tag')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -42,7 +46,16 @@ jobs:
 
           Download CullBoost-1.1.0-mc26.3.jar and place it in your Fabric instance's mods folder. Mod Menu 21.0.3+ is recommended for the settings screen.
           EOF
-          gh release create "${GITHUB_REF_NAME}" build/libs/CullBoost-1.1.0-mc26.3.jar \
-            --verify-tag \
-            --title "CullBoost 1.1.0 for Minecraft 26.3" \
-            --notes-file release-notes.md
+          if [ "$GITHUB_REF_TYPE" = "branch" ]; then
+            RELEASE_TAG="v1.1.0-mc26.3"
+            gh release create "$RELEASE_TAG" build/libs/CullBoost-1.1.0-mc26.3.jar \
+              --target "$GITHUB_SHA" \
+              --title "CullBoost 1.1.0 for Minecraft 26.3" \
+              --notes-file release-notes.md
+          else
+            RELEASE_TAG="$GITHUB_REF_NAME"
+            gh release create "$RELEASE_TAG" build/libs/CullBoost-1.1.0-mc26.3.jar \
+              --verify-tag \
+              --title "CullBoost 1.1.0 for Minecraft 26.3" \
+              --notes-file release-notes.md
+          fi
